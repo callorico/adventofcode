@@ -13,4 +13,4 @@ Cargo.lock
 venv/
 .vscode
 *.code-workspace
-
+node_modules/
