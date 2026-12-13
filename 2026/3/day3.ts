@@ -52,6 +52,17 @@ function trees(grid: string[], row: number, col: number): number {
     return total;
 }
 
+function canonicalPolygon(points: Array<[number, number]>) {
+    const copy: Array<[number, number]> = Array.from(points);
+    return copy.sort(([r1,c1],[r2,c2]) => {
+        if (r1 !== r2) {
+            return r2 - r1;
+        } else {
+            return c2 - c1;
+        }
+    });
+}
+
 // Part 1
 // let numTrees: number = 0
 // for (let r: number = 0; r < grid.length; r++) {
@@ -63,7 +74,7 @@ function trees(grid: string[], row: number, col: number): number {
 // }
 // console.log(numTrees);
 
-const treeCoordinates: Array<[Number, Number]> = [];
+const treeCoordinates: Array<[number, number]> = [];
 const treeSet: Set<string> = new Set();
 for (let r: number = 0; r < grid.length; r++) {
     for (let c: number = 0; c < grid[0]!.length; c++) {
@@ -100,14 +111,7 @@ for (let i: number = 0; i < treeCoordinates.length - 1; i++) {
             // console.log(`SQUARE: ${r1},${c1} ${r2},${c2}, ${r3},${c3}, ${r4},${c4}`);
             // Tree square exists. Convert it to canonical format and save it if we didn't already count it.
             // Create a canonical square serialization
-            const square = [[r1, c1], [r2, c2], [r3, c3], [r4, c4]];
-            square.sort(([r1,c1],[r2,c2]) => {
-                if (r1 !== r2) {
-                    return r2 - r1;
-                } else {
-                    return c2 - c1;
-                }
-            });
+            const square = canonicalPolygon([[r1, c1], [r2, c2], [r3, c3], [r4, c4]]);
             squareSet.add(JSON.stringify(square));
         }
     }
