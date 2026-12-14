@@ -47,6 +47,46 @@ function isMatch(instruction: string, barcode: string): boolean {
 
 const COLORS: string = "roygbv";
 
+function getInstructionFast(barcode: string): string {
+    const instruction: Array<string> = [];
+
+    for (const c of barcode) {
+        instruction.push(c);
+
+        // Check if instruction can satisfy barcode
+        let matches: boolean = true;
+        for (let i: number = 0; i < instruction.length; i++) {
+            // Collect barcode characters at this offset
+            const barcodeValues: Set<string> = new Set();
+            for (let j = i; j < barcode.length; j += instruction.length) {
+                if (barcode[j] !== "?") {
+                    barcodeValues.add(barcode[j]!);
+                }
+            }
+
+            if (barcodeValues.size === 0) {
+                // Placeholder everywhere
+            } else if (barcodeValues.size > 1) {
+                // Instruction cannot satisfy current barcode as there are multiple
+                // possible codes for this instruction position.
+                matches = false;
+                break;
+            } else if (barcodeValues.size === 1) {
+                if (instruction[i] !== "?" && !barcodeValues.has(instruction[i]!)) {
+                    matches = false;
+                    break;
+                }
+            }
+        }
+
+        if (matches) {
+            break;
+        }
+    }
+
+    return instruction.join("");
+}
+
 function getInstruction(instruction: string, barcode: string): string | undefined {
     // Grow the instruction one color at a time and stop as soon
     // as you get a passing evaluation.
@@ -81,11 +121,15 @@ const { values, positionals } = parseArgs({
 const barcodes: string[] = parseValues(values.path!);
 // console.log(barcodes);
 
-let total: number = 0;
-for (let barcode of barcodes) {
-    const instruction: string = getInstruction("", barcode)!;
-    // console.log(`${instruction} -> ${barcode}`);
-    total += instruction.length;
-}
+// let total: number = 0;
+// for (let barcode of barcodes) {
+//     const instruction: string = getInstruction("", barcode)!;
+//     total += instruction.length;
+// }
 
-console.log(total);
+// console.log(total);
+
+const barcode: string = barcodes.join("");
+const instruction: string = getInstructionFast(barcode);
+console.log(instruction);
+console.log(instruction.length);
