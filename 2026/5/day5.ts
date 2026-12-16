@@ -50,19 +50,37 @@ const possibleValues: Map<number, Array<string>> = new Map();
 const stack: Array<[number, Array<string>]> = [];
 stack.push([0, []]);
 
+// Part 1
+// while (stack.length > 0) {
+//     const [displayValue, buttonSequence] = stack.pop()!;
+//     if (buttonSequence.length > 3) {
+//         continue;
+//     }
+
+//     if (!possibleValues.has(displayValue)) {
+//         possibleValues.set(displayValue, buttonSequence);
+//     }
+
+//     for (const button of buttons) {
+//         let newValue: number = applyButton(displayValue, button);
+//         stack.push([newValue, [...buttonSequence, button]]);
+//     }
+// }
+
+// Part 2
 while (stack.length > 0) {
     const [displayValue, buttonSequence] = stack.pop()!;
-    if (buttonSequence.length > 3) {
+    if (displayValue >= 10000) {
         continue;
     }
 
     if (!possibleValues.has(displayValue)) {
         possibleValues.set(displayValue, buttonSequence);
-    }
 
-    for (const button of buttons) {
-        let newValue: number = applyButton(displayValue, button);
-        stack.push([newValue, [...buttonSequence, button]]);
+        for (const button of buttons) {
+            let newValue: number = applyButton(displayValue, button);
+            stack.push([newValue, [...buttonSequence, button]]);
+        }
     }
 }
 
