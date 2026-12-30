@@ -1,6 +1,6 @@
 import './App.css';
 import { useRef, useEffect } from 'react';
-import { getCoordinates, getBounds } from './day7.js';
+import { getCoordinates, getCoordinates2, getBounds } from './day7.js';
 import input from '/data/input.txt?raw';
 
 export default function App() {
@@ -26,17 +26,17 @@ export default function App() {
     const coordToLocation = new Map(coordinates.entries().map(([k, v]) => [JSON.stringify(v), k]));
     console.log(coordToLocation);
 
-    // for (let y = maxY; y >= minY; y--) {
-    //     for (let x = minX; x <= maxX; x++) {
-    //         const location: string | undefined = coordToLocation.get(JSON.stringify([x, y]));
-    //         if (location !== undefined) {
-    //           context.fillStyle = '#FFFFFF';
-    //           const canvasX = (x - minX) * pixelSize;
-    //           const canvasY = (y - minY) * pixelSize;
-    //           context.fillRect(canvasX, canvasY, pixelSize, pixelSize);
-    //         }
-    //     }
-    // }
+    for (let y = maxY; y >= minY; y--) {
+        for (let x = minX; x <= maxX; x++) {
+            const location: string | undefined = coordToLocation.get(JSON.stringify([x, y]));
+            if (location !== undefined) {
+              context.fillStyle = '#FFFFFF';
+              const canvasX = (x - minX) * pixelSize;
+              const canvasY = (y - minY) * pixelSize;
+              context.fillRect(canvasX, canvasY, pixelSize, pixelSize);
+            }
+        }
+    }
 
   });
 

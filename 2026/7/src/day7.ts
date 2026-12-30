@@ -50,46 +50,49 @@ function parseValues(content: string): Promise<Array<Location>> {
     return locations;
 }
 
-function getCoordinate(target: string, locations: Map<string, Array<Location>>, cache: Map<string, [number, number]>): [number, number] {
+function getCoordinate(target: string, locations: Map<string, Location>, cache: Map<string, [number, number]>): [number, number] | undefined {
     const coordinate: [number, number] | undefined = cache.get(target);
     if (coordinate) {
         return coordinate!;
     }
 
-    console.log(target);
-    const locs: Array<Location> = locations.get(target)!;
-    for (const loc of locs) {
-        if (loc.relativeTo.length == 0) {
-            // The coordinate represents an absolute position for this target
-            cache.set(target, loc.coordinate!);
-            return loc.coordinate!;
-        } else if (loc.relativeTo.length === 1) {
-            // This is an offset
-            const fromCoordinate: [number, number] = getCoordinate(loc.relativeTo[0]!, locations, cache);
-            // if (fromCoordinate === undefined) {
-            //     return;
-            // }
+    const loc: Location | undefined = locations.get(target);
+    if (loc === undefined) {
+        return;
+    }
 
-            const targetCoordinate: [number, number] = [
-                fromCoordinate[0] + loc.coordinate[0]!,
-                fromCoordinate[1] + loc.coordinate[1]!
-            ];
-            cache.set(target, targetCoordinate);
-            return targetCoordinate;
-        } else if (loc.relativeTo.length === 2) {
-            // Target is between two points
-            const coord: [number, number] = getCoordinate(loc.relativeTo[0]!, locations, cache);
-            const coord2: [number, number] = getCoordinate(loc.relativeTo[1]!, locations, cache);
-
-            const targetCoordinate: [number, number] = [
-                coord[0] + Math.floor((coord2[0] - coord[0]) / 2),
-                coord[1] + Math.floor((coord2[1] - coord[1]) / 2)
-            ];
-            cache.set(target, targetCoordinate);
-            return targetCoordinate;
-        } else {
-            throw new Error(`Unexpected location: ${loc}`);
+    if (loc.relativeTo.length == 0) {
+        // The coordinate represents an absolute position for this target
+        cache.set(target, loc.coordinate!);
+        return loc.coordinate!;
+    } else if (loc.relativeTo.length === 1) {
+        // This is an offset
+        const fromCoordinate: [number, number] = getCoordinate(loc.relativeTo[0]!, locations, cache);
+        if (fromCoordinate === undefined) {
+            return;
         }
+        const targetCoordinate: [number, number] = [
+            fromCoordinate[0] + loc.coordinate[0]!,
+            fromCoordinate[1] + loc.coordinate[1]!
+        ];
+        cache.set(target, targetCoordinate);
+        return targetCoordinate;
+    } else if (loc.relativeTo.length === 2) {
+        // Target is between two points
+        const coord: [number, number] = getCoordinate(loc.relativeTo[0]!, locations, cache);
+        const coord2: [number, number] = getCoordinate(loc.relativeTo[1]!, locations, cache);
+        if (coord === undefined || coord2 === undefined) {
+            return;
+        }
+
+        const targetCoordinate: [number, number] = [
+            coord[0] + Math.floor((coord2[0] - coord[0]) / 2),
+            coord[1] + Math.floor((coord2[1] - coord[1]) / 2)
+        ];
+        cache.set(target, targetCoordinate);
+        return targetCoordinate;
+    } else {
+        throw new Error(`Unexpected location: ${loc}`);
     }
 }
 
@@ -103,15 +106,12 @@ function getCoordinate(target: string, locations: Map<string, Array<Location>>, 
 
 export function getCoordinates(content: string): Map<string, [number, number]> {
     const raw: Array<Location> = parseValues(content);
-    // Need to augment the list with all the reverse locations?
-    // If you have: VKPQ is -100,+150 from BWDDV
-    // Then you also should have: BWDDV is +100,-150 from VKPQ ?
-    const locationMap: Map<string, Array<Location>> = new Map();
-    raw.forEach((loc) => {
-        const locations: Array<Location> = locationMap.getOrInsertComputed(loc.name, () => []);
-        locations.push(loc);
+    const locationMap: Map<string, Array<Location>> = new Map(raw.map((loc) => [loc.name, loc]));
+    // raw.forEach((loc) => {
+    //     const locations: Array<Location> = locationMap.getOrInsertComputed(loc.name, () => []);
+    //     locations.push(loc);
 
-    });
+    // });
     // const locationMap: Map<string, Location> = new Map(raw.map((loc) => [loc.name, loc]));
     console.log(raw.length);
     console.log(locationMap);
@@ -160,6 +160,87 @@ export function getBounds(coordinateMap: Map<string, [number, number]>): [[numbe
     });
 
     return [[minX!, minY!], [maxX!, maxY!]];
+}
+
+
+function setCoordinate(cache: Map<string, [number, number]>, target: string, coordinate: [number, number]) {
+    const existing: [number, number] | undefined = cache.get(target);
+    if (existing === undefined) {
+        cache.set(target, coordinate);
+    } else {
+        if (existing[0] !== coordinate[0] || existing[1] !== coordinate[1]) {
+            throw new Error(`Inconsistent coordinates found for ${target}. Was ${existing} but now trying to set ${coordinate}`);
+        }
+    }
+}
+
+export function getCoordinates2(content: string): Map<string, [number, number]> {
+    const rawLocations: Array<Location> = parseValues(content);
+    console.log(rawLocations);
+
+    const coordinateCache: Map<string, [number, number]> = new Map();
+
+    let sizeBefore: number = 0;
+    do {
+        sizeBefore = coordinateCache.size;
+        for (const loc of rawLocations) {
+            if (loc.relativeTo.length == 0) {
+                // The coordinate represents an absolute position for this target
+                setCoordinate(coordinateCache, loc.name, loc.coordinate!);
+            } else if (loc.relativeTo.length === 1) {
+                const locCoord: [number, number] | undefined = coordinateCache.get(loc.name);
+                const relativeToCoord: [number, number] | undefined = coordinateCache.get(loc.relativeTo[0]!);
+
+                if (locCoord !== undefined && relativeToCoord === undefined) {
+                    // Set the relativeTo position
+                    const targetCoordinate: [number, number] = [
+                        locCoord[0] - loc.coordinate![0]!,
+                        locCoord[1] - loc.coordinate![1]!
+                    ]
+                    setCoordinate(coordinateCache, loc.relativeTo[0]!, targetCoordinate);
+                } else if (locCoord === undefined && relativeToCoord !== undefined) {
+                    // Set the locCoord position
+                    const targetCoordinate: [number, number] = [
+                        relativeToCoord[0] + loc.coordinate![0]!,
+                        relativeToCoord[1] + loc.coordinate![1]!
+                    ]
+                    setCoordinate(coordinateCache, loc.name, targetCoordinate);
+                }
+            } else if (loc.relativeTo.length === 2) {
+                const locCoord: [number, number] | undefined = coordinateCache.get(loc.name);
+                const coord: [number, number] | undefined = coordinateCache.get(loc.relativeTo[0]!);
+                const coord2: [number, number] | undefined = coordinateCache.get(loc.relativeTo[1]!);
+
+                // If any two of the points are set, the 3rd one can be determined by the other two
+                if (locCoord === undefined && coord !== undefined && coord2 !== undefined) {
+                    const targetCoordinate: [number, number] = [
+                        coord[0] + Math.floor((coord2[0] - coord[0]) / 2),
+                        coord[1] + Math.floor((coord2[1] - coord[1]) / 2)
+                    ];
+
+                    setCoordinate(coordinateCache, loc.name, targetCoordinate);
+                } else if (locCoord !== undefined && coord === undefined && coord2 !== undefined) {
+                    // locCoord is between coord and coord2 so coord must be at:
+                    const targetCoordinate: [number, number] = [
+                        locCoord[0] - Math.abs(coord2[0] - locCoord[0]),
+                        locCoord[1] - Math.abs(coord2[1] - locCoord[1])
+                    ];
+                    setCoordinate(coordinateCache, loc.relativeTo[0]!, targetCoordinate);
+                } else if (locCoord !== undefined && coord !== undefined && coord2 === undefined) {
+                    // locCoord is between coord and coord2 so coord2 must be at:
+                    const targetCoordinate: [number, number] = [
+                        locCoord[0] + Math.abs(locCoord[0] - coord[0]),
+                        locCoord[1] + Math.abs(locCoord[1] - coord[1])
+                    ];
+                    setCoordinate(coordinateCache, loc.relativeTo[1]!, targetCoordinate);
+                }
+            }
+        }
+    } while (coordinateCache.size > sizeBefore);
+
+    console.log(coordinateCache);
+
+    return coordinateCache;
 }
 // const locWidth: number = maxX! - minX!;
 // const locHeight: number = maxY! - minY!;
